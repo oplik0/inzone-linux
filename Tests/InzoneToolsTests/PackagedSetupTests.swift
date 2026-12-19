@@ -9,6 +9,8 @@ final class PackagedSetupTests: XCTestCase {
     private let repository = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
+    private let binary = URL(fileURLWithPath: "/proc/self/exe").resolvingSymlinksInPath()
+
     private func fixture(_ body: (URL) async throws -> Void) async throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("inzone-package-home-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
@@ -20,7 +22,7 @@ final class PackagedSetupTests: XCTestCase {
                        resources: URL? = nil) -> PackagedSetup {
         PackagedSetup(
             options: PackagedSetupOptions(
-                resources: resources ?? repository, binary: URL(fileURLWithPath: "/usr/bin/printf"),
+                resources: resources ?? repository, binary: binary,
                 home: home, assetsFrom: assetsFrom, download: download
             ),
             environment: [:], effectiveUserIDProvider: { userID ?? Glibc.geteuid() },
@@ -76,7 +78,7 @@ final class PackagedSetupTests: XCTestCase {
                                              to: resources.appendingPathComponent("evidence/installer.json"))
             for force in [false, true] {
                 let operation = PackagedSetup(
-                    options: PackagedSetupOptions(resources: resources, binary: URL(fileURLWithPath: "/usr/bin/printf"),
+                    options: PackagedSetupOptions(resources: resources, binary: binary,
                                                  home: home, installer: fakeInstaller, force: force),
                     environment: [:], effectiveUserIDProvider: { Glibc.geteuid() }, runtimeHomeProvider: { home }
                 )
@@ -139,7 +141,7 @@ final class PackagedSetupTests: XCTestCase {
         try await fixture { home in
             let operation = PackagedSetup(
                 options: PackagedSetupOptions(
-                    resources: repository, binary: URL(fileURLWithPath: "/usr/bin/printf"),
+                    resources: repository, binary: binary,
                     home: home, download: true
                 ),
                 environment: [:], effectiveUserIDProvider: { Glibc.geteuid() },
@@ -168,6 +170,21 @@ final class PackagedSetupTests: XCTestCase {
         XCTAssertThrowsError(try Installer.packagedServiceUnit(template, executable: URL(fileURLWithPath: "/opt/line\nbreak"), command: "--auto-watch"))
     }
 
+    func testUserUnitsFollowSystemUpgradesOnlyForTheSystemPackage() async throws {
+        try await fixture { home in
+            let link = home.appendingPathComponent("inzone-profile")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: binary)
+            let template = "[Service]\nExecStart=old\n"
+            let other = home.appendingPathComponent("other")
+            for (installed, expected) in [(binary, link), (other, other)] {
+                let unit = try Installer.packagedServiceUnit(
+                    template, executable: installed, command: "--auto-watch", systemExecutable: link
+                )
+                XCTAssertEqual(unit, "[Service]\nExecStart=:\"\(expected.path)\" --auto-watch\n")
+            }
+        }
+    }
+
     func testPreparedSetupInstallsAudioResourcesWithoutCreatingLocalExecutable() async throws {
         try requireAssets()
         try await fixture { home in
@@ -181,12 +198,12 @@ final class PackagedSetupTests: XCTestCase {
             XCTAssertEqual(manifest["name"], "inzone_dsp")
             XCTAssertEqual(manifest["sha256"], try Digests.sha256(file: repository.appendingPathComponent("native/inzone_dsp.so")))
             let unit = try String(contentsOf: home.appendingPathComponent(".config/systemd/user/inzone-profile-auto.service"), encoding: .utf8)
-            XCTAssertTrue(unit.contains("ExecStart=:\"/usr/bin/printf\" --auto-watch"), unit)
+            XCTAssertTrue(unit.contains("ExecStart=:\"\(binary.path)\" --auto-watch"), unit)
             let filter = try String(
                 contentsOf: home.appendingPathComponent(".config/systemd/user/inzone-filter-chain.service"),
                 encoding: .utf8
             )
-            XCTAssertTrue(filter.contains("ExecStart=:\"/usr/bin/printf\" --run-filter-chain"), filter)
+            XCTAssertTrue(filter.contains("ExecStart=:\"\(binary.path)\" --run-filter-chain"), filter)
             XCTAssertFalse(filter.contains("CPUAffinity="), filter)
         }
     }

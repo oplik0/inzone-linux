@@ -356,6 +356,16 @@ TestCase {
         wait(30);
         compare(mockBackend.calls.length, 0);
     }
+    function test_originalRoutingStillOffersProfilesWithoutApplyingOne() {
+        mockBackend.stateJSON = "{}";
+        tryCompare(desktop, "selectedProfileId", "");
+        var state = fixture();
+        state.active_profile = "original";
+        mockBackend.stateJSON = JSON.stringify(state);
+        tryCompare(control("profileSelector"), "currentText", "Balanced");
+        verify(control("applyProfileButton").enabled);
+        compare(mockBackend.calls.length, 0);
+    }
     function test_headsetSummaryFollowsTheConnectedEdition() {
         var state = fixture();
         var title = control("headsetName");

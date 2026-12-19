@@ -60,7 +60,10 @@ public struct AssetFetcher: Sendable {
         guard let sevenZip = executable("7zz") ?? executable("7z") else {
             throw InzoneError.message("Install 7-Zip (7zz or 7z) before extracting assets.")
         }
-        let decompiler = try prepareDecompiler(options.decompiler ?? options.repository.appendingPathComponent("tools/ilspycmd"))
+        let decompiler = try prepareDecompiler(
+            options.decompiler ?? environment["INZONE_ILSPYCMD"].map { URL(fileURLWithPath: $0) }
+                ?? options.repository.appendingPathComponent("tools/ilspycmd")
+        )
         try prepare(installer: installer, metadata: metadata, sevenZip: sevenZip, decompiler: decompiler)
     }
 

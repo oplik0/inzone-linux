@@ -49,7 +49,7 @@ package enum FilterChainLauncher {
     }
 
     package static func run(paths: InzonePaths) throws -> Never {
-        let executable = "/usr/bin/pipewire"
+        let executable = "pipewire"
         let options = arguments { try String(contentsOfFile: $0, encoding: .utf8) }
         guard setenv("PIPEWIRE_CONFIG_DIR", paths.configDirectory.path, 1) == 0 else {
             throw InzoneError.message("Cannot select the INZONE filter configuration.")
@@ -61,7 +61,7 @@ package enum FilterChainLauncher {
             throw InzoneError.message("Cannot allocate PipeWire arguments.")
         }
         argv.append(nil)
-        execv(executable, &argv)
+        execvp(executable, &argv)
         throw InzoneError.message("Cannot start the INZONE filter chain: \(String(cString: strerror(errno)))")
     }
 }

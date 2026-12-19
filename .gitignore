@@ -77,6 +77,10 @@
 /build/
 /CMakeUserPresets.json
 
+# Nix build output links.
+/result
+/result-*
+
 # Python integration-test bytecode.
 __pycache__/
 

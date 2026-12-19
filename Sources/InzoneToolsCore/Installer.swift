@@ -303,8 +303,13 @@ public struct Installer {
         }
     }
 
-    static func packagedServiceUnit(_ template: String, executable: URL, command: String) throws -> String {
-        let path = executable.path
+    static func packagedServiceUnit(
+        _ template: String, executable: URL, command: String,
+        systemExecutable: URL = URL(fileURLWithPath: "/run/current-system/sw/bin/inzone-profile")
+    ) throws -> String {
+        // Follow NixOS generations without binding a user unit to a collectible store path.
+        // Never redirect a different installation to the system copy.
+        let path = systemExecutable.resolvingSymlinksInPath() == executable ? systemExecutable.path : executable.path
         guard path.hasPrefix("/"), !path.contains("\n"), !path.contains("\r"), !path.contains("\0") else {
             throw InzoneError.message("The packaged executable requires an absolute path without control characters.")
         }

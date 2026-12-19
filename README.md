@@ -107,6 +107,39 @@ If playback crackles, try 128 frames. See [Game playback on the H9 II](docs/low-
 
 ---
 
+## NixOS (x86_64-linux)
+
+The flake provides `packages.x86_64-linux.default` and an opt-in NixOS module.
+For a fleet with an existing `nixpkgs` input, add this to its `flake.nix`:
+
+```nix
+inputs.inzone-linux = {
+  url = "github:oplik0/inzone-linux";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+```
+
+On the headset workstation only (for example `machines/civitator/configuration.nix`
+in OplikOS), add `inputs.inzone-linux.nixosModules.default` to the existing
+`imports` list and set `programs.inzone-linux.enable = true;`. The module requires
+PipeWire, its PulseAudio compatibility server and WirePlumber. It installs the
+desktop app, commands, session D-Bus activation, DSP and USB access rule.
+It does not download Sony assets, change user files or restart audio.
+
+After switching to the new generation, reconnect the dongle. Run once as the
+desktop user, without `sudo`:
+
+```sh
+inzone-tools setup --auto
+inzone-profile surround
+```
+
+Setup looks in the cache and Downloads for a verified INZONE Hub installer
+before downloading it. Use `inzone-tools setup --installer /path/to/INZONEHub.exe`
+to select a local file instead. Confirm an existing setup refresh with `--force`.
+Profiles and filter settings remain writable in your home directory. Launch
+`inzone-gui` from the menu or `inzone-profile` in a terminal.
+
 ## Debian packages
 
 The package contains the GUI, CLI, setup utility, session D-Bus service, DSP

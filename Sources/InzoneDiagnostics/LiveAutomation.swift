@@ -19,7 +19,7 @@ public enum LiveAutomation {
         try LiveDiagnosticSupport.requireNodes([ProfileController.game, ProfileController.chat], runner: runner)
         try LiveDiagnosticSupport.requireTemplates(["music", "balanced", "voice"], paths: paths)
         let binary = try profileExecutable(paths: paths, repository: repository)
-        let sleep = try LiveDiagnosticSupport.executable("/usr/bin/sleep")
+        let sleep = try LiveDiagnosticSupport.executable("sleep")
         let state = try LiveSessionState(paths: paths, runner: runner)
         let controller = ProfileController(paths: paths, runner: runner)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("inzone-auto-\(UUID().uuidString)")

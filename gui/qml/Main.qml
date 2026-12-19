@@ -97,7 +97,8 @@ ApplicationWindow {
     function synchronizeSelection() {
         var entries = state.profiles || [];
         if (!entries.some(function(profile) { return profile.id === selectedProfileId; })) {
-            selectedProfileId = window.state.active_profile || (entries.length ? entries[0].id : "");
+            var active = entries.find(function(profile) { return profile.id === window.state.active_profile; });
+            selectedProfileId = active ? active.id : (entries.length ? entries[0].id : "");
         }
     }
     function revealFocusedControl() {

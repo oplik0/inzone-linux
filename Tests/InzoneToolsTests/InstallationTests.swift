@@ -166,12 +166,17 @@ final class InstallationTests: XCTestCase {
         return executable
     }
 
+    private func systemTool(_ name: String) throws -> URL {
+        for directory in (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":") {
+            let tool = URL(fileURLWithPath: String(directory)).appendingPathComponent(name)
+            if FileManager.default.isExecutableFile(atPath: tool.path) { return tool.resolvingSymlinksInPath() }
+        }
+        throw XCTSkip("The installation fixture requires \(name) on PATH.")
+    }
+
     private func installFixtureExecutable(_ fixture: Fixture) throws {
         // A system ELF fixture verifies deployment without requiring an application build.
-        guard let path = ["/usr/bin/printf", "/bin/printf"].first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
-            throw XCTSkip("The installation fixture requires a printf executable.")
-        }
-        try FileManager.default.copyItem(at: URL(fileURLWithPath: path), to: fixture.binary)
+        try FileManager.default.copyItem(at: systemTool("printf"), to: fixture.binary)
     }
 
     func testMissingOrNonExecutableBinaryDoesNotModifyHome() throws {
@@ -203,15 +208,11 @@ final class InstallationTests: XCTestCase {
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: portableExecutable.path)
 
             let updater = fixture.directory.appendingPathComponent("glhubupdatetoolcli.exe")
-            guard let nativeExecutable = ["/usr/bin/printf", "/bin/printf"].first(where: {
-                FileManager.default.isExecutableFile(atPath: $0)
-            }) else {
-                throw XCTSkip("The installation fixture requires a native executable for this host.")
-            }
-            try FileManager.default.copyItem(at: URL(fileURLWithPath: nativeExecutable), to: updater)
+            let nativeExecutable = try systemTool("printf")
+            try FileManager.default.copyItem(at: nativeExecutable, to: updater)
 
             let wrongArchitecture = fixture.directory.appendingPathComponent("wrong-architecture")
-            var wrongArchitectureData = try Data(contentsOf: URL(fileURLWithPath: nativeExecutable))
+            var wrongArchitectureData = try Data(contentsOf: nativeExecutable)
             #if arch(x86_64)
             wrongArchitectureData[18] = 0xb7
             wrongArchitectureData[19] = 0
@@ -783,9 +784,7 @@ final class InstallationTests: XCTestCase {
 
     func testMakeInstallInvokesSingleCoordinatorCommand() throws {
         try fixture { fixture in
-            guard FileManager.default.isExecutableFile(atPath: "/usr/bin/make") else {
-                throw XCTSkip("The Make coordinator test requires GNU Make at /usr/bin/make.")
-            }
+            let make = try systemTool("make")
             let tool = fixture.directory.appendingPathComponent("fake-inzone-tools")
             let log = fixture.directory.appendingPathComponent("make-install-arguments.log")
             try write(
@@ -812,7 +811,7 @@ final class InstallationTests: XCTestCase {
                 "SWIFT_BINARY=\(fixture.binary.path)", "INSTALL_HOME=\(fixture.home.path)",
             ]
             let result = try runProcess(
-                URL(fileURLWithPath: "/usr/bin/make"), makeArguments,
+                make, makeArguments,
                 currentDirectory: root, environment: environment
             )
             XCTAssertEqual(result.status, 0, result.output)
@@ -827,7 +826,7 @@ final class InstallationTests: XCTestCase {
             try write("", to: log)
             environment["INZONE_FAIL_INSTALL_ALL"] = "yes"
             let failed = try runProcess(
-                URL(fileURLWithPath: "/usr/bin/make"), makeArguments,
+                make, makeArguments,
                 currentDirectory: root, environment: environment
             )
             XCTAssertEqual(failed.status, 2, failed.output)
